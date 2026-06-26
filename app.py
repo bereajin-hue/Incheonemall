@@ -35,13 +35,32 @@ def _save_settings(data: dict) -> None:
         json.dump(data, f, ensure_ascii=False, indent=2)
 
 
+# ── UI 테마 상수 ──────────────────────────────────────────────────────────────
+
+_BG          = "#FFFFFF"
+_FG          = "#1E293B"
+_FG_MUTED    = "#64748B"
+_BORDER      = "#E2E8F0"
+_ACCENT      = "#2563EB"
+_ACCENT_HOV  = "#1D4ED8"
+_SUCCESS     = "#16A34A"
+_SUCCESS_HOV = "#15803D"
+_DANGER      = "#DC2626"
+_DANGER_HOV  = "#B91C1C"
+_SECONDARY   = "#F1F5F9"
+_SECONDARY_HOV = "#E2E8F0"
+
+
 # ── 메인 앱 ──────────────────────────────────────────────────────────────────
 
 class App(tk.Tk):
     def __init__(self) -> None:
         super().__init__()
         self.title("인천e몰 최저가 AI 검수")
-        self.resizable(False, False)
+        self.configure(bg=_BG)
+        self.geometry("920x860")
+        self.minsize(760, 640)
+        self.resizable(True, True)
 
         self._settings = _load_settings()
         self._excel_path   = tk.StringVar()
@@ -59,7 +78,108 @@ class App(tk.Tk):
         self._results:  list[dict] = []
 
         self._apply_saved_settings()
+        self._setup_styles()
         self._build_ui()
+
+    # ── 스타일 ────────────────────────────────────────────────────────────────
+
+    def _setup_styles(self) -> None:
+        style = ttk.Style(self)
+        style.theme_use("clam")
+
+        base_font = ("맑은 고딕", 9)
+        btn_font = ("맑은 고딕", 10, "bold")
+
+        style.configure(".", background=_BG, foreground=_FG, font=base_font)
+        style.configure("TFrame", background=_BG)
+        style.configure("TLabel", background=_BG, foreground=_FG)
+        style.configure("TCheckbutton", background=_BG, foreground=_FG)
+        style.configure("TRadiobutton", background=_BG, foreground=_FG)
+
+        style.configure(
+            "Card.TLabelframe",
+            background=_BG,
+            bordercolor=_BORDER,
+            relief="solid",
+            borderwidth=1,
+        )
+        style.configure(
+            "Card.TLabelframe.Label",
+            background=_BG,
+            foreground=_ACCENT,
+            font=("맑은 고딕", 9, "bold"),
+        )
+
+        style.configure(
+            "TEntry",
+            fieldbackground="#FAFAFA",
+            bordercolor=_BORDER,
+            lightcolor=_BORDER,
+            darkcolor=_BORDER,
+            padding=4,
+        )
+        style.configure(
+            "TCombobox",
+            fieldbackground="#FAFAFA",
+            bordercolor=_BORDER,
+            padding=4,
+        )
+        style.configure(
+            "TSpinbox",
+            fieldbackground="#FAFAFA",
+            bordercolor=_BORDER,
+            padding=4,
+        )
+
+        style.configure(
+            "Accent.Horizontal.TProgressbar",
+            troughcolor=_SECONDARY,
+            background=_ACCENT,
+            bordercolor=_BORDER,
+            lightcolor=_ACCENT,
+            darkcolor=_ACCENT,
+            thickness=14,
+        )
+
+        style.configure(
+            "Treeview",
+            background="#FAFAFA",
+            fieldbackground="#FAFAFA",
+            foreground=_FG,
+            rowheight=26,
+            bordercolor=_BORDER,
+        )
+        style.configure(
+            "Treeview.Heading",
+            background=_SECONDARY,
+            foreground=_FG,
+            font=("맑은 고딕", 9, "bold"),
+            relief="flat",
+        )
+        style.map("Treeview.Heading", background=[("active", _SECONDARY_HOV)])
+
+        for name, bg, bg_hov, bg_dis in [
+            ("Primary.TButton",   _ACCENT,   _ACCENT_HOV,   "#93C5FD"),
+            ("Success.TButton",   _SUCCESS,  _SUCCESS_HOV,  "#86EFAC"),
+            ("Danger.TButton",    _DANGER,   _DANGER_HOV,   "#FCA5A5"),
+            ("Secondary.TButton", _SECONDARY, _SECONDARY_HOV, "#CBD5E1"),
+        ]:
+            fg = "white" if name != "Secondary.TButton" else _FG
+            fg_dis = "#E2E8F0" if name != "Secondary.TButton" else "#94A3B8"
+            style.configure(
+                name,
+                background=bg,
+                foreground=fg,
+                borderwidth=0,
+                focuscolor=_BG,
+                padding=(18, 9),
+                font=btn_font,
+            )
+            style.map(
+                name,
+                background=[("active", bg_hov), ("disabled", bg_dis)],
+                foreground=[("disabled", fg_dis if name != "Secondary.TButton" else "#94A3B8")],
+            )
 
     # ── 저장된 설정 복원 ──────────────────────────────────────────────────────
     def _apply_saved_settings(self) -> None:
@@ -75,49 +195,54 @@ class App(tk.Tk):
 
     # ── UI 빌드 ───────────────────────────────────────────────────────────────
     def _build_ui(self) -> None:
+        self.columnconfigure(0, weight=1)
+        self.rowconfigure(0, weight=1)
+
         pad = {"padx": 12, "pady": 4}
-        root = ttk.Frame(self, padding=12)
+        root = ttk.Frame(self, padding=16)
         root.grid(row=0, column=0, sticky="nsew")
+        root.columnconfigure(1, weight=1)
         row = 0
 
         # ── 네이버 쇼핑 API ──────────────────────────────────────────────────
-        ttk.LabelFrame(root, text=" ▣ 네이버 쇼핑 API ").grid(
+        ttk.LabelFrame(root, text=" 네이버 쇼핑 API ", style="Card.TLabelframe").grid(
             row=row, column=0, columnspan=3, sticky="ew", **pad)
         row += 1
         ttk.Label(root, text="Client ID").grid(row=row, column=0, sticky="e", **pad)
         ttk.Entry(root, textvariable=self._naver_id, width=36).grid(
-            row=row, column=1, columnspan=2, sticky="w", **pad)
+            row=row, column=1, columnspan=2, sticky="ew", **pad)
         row += 1
         ttk.Label(root, text="Client Secret").grid(row=row, column=0, sticky="e", **pad)
         ttk.Entry(root, textvariable=self._naver_secret, width=36, show="*").grid(
-            row=row, column=1, columnspan=2, sticky="w", **pad)
+            row=row, column=1, columnspan=2, sticky="ew", **pad)
         row += 1
 
         # ── Google Gemini API ────────────────────────────────────────────────
-        ttk.LabelFrame(root, text=" ▣ Google Gemini API ").grid(
+        ttk.LabelFrame(root, text=" Google Gemini API ", style="Card.TLabelframe").grid(
             row=row, column=0, columnspan=3, sticky="ew", **pad)
         row += 1
         ttk.Label(root, text="API Key").grid(row=row, column=0, sticky="e", **pad)
         ttk.Entry(root, textvariable=self._gemini_key, width=36, show="*").grid(
-            row=row, column=1, columnspan=2, sticky="w", **pad)
+            row=row, column=1, columnspan=2, sticky="ew", **pad)
         row += 1
         ttk.Label(root, text="모델 선택").grid(row=row, column=0, sticky="e", **pad)
         model_frame = ttk.Frame(root)
         model_frame.grid(row=row, column=1, columnspan=2, sticky="w", **pad)
         ttk.Combobox(model_frame, textvariable=self._gemini_model,
                      values=GEMINI_MODEL_OPTIONS, width=28).pack(side="left")
-        ttk.Label(model_frame, text=" (자유편집 가능)", foreground="gray").pack(side="left")
+        ttk.Label(model_frame, text=" (자유편집 가능)", foreground=_FG_MUTED).pack(side="left")
         row += 1
 
         # ── 입력 파일 ────────────────────────────────────────────────────────
-        ttk.LabelFrame(root, text=" ▣ 입력 파일 ").grid(
+        ttk.LabelFrame(root, text=" 입력 파일 ", style="Card.TLabelframe").grid(
             row=row, column=0, columnspan=3, sticky="ew", **pad)
         row += 1
         ttk.Label(root, text="엑셀").grid(row=row, column=0, sticky="e", **pad)
         ttk.Entry(root, textvariable=self._excel_path, width=28, state="readonly").grid(
-            row=row, column=1, sticky="w", **pad)
-        ttk.Button(root, text="찾아보기", command=self._browse_excel).grid(
-            row=row, column=2, sticky="w", **pad)
+            row=row, column=1, sticky="ew", **pad)
+        ttk.Button(
+            root, text="찾아보기", style="Secondary.TButton", command=self._browse_excel,
+        ).grid(row=row, column=2, sticky="e", **pad)
         row += 1
 
         # 정렬
@@ -145,45 +270,67 @@ class App(tk.Tk):
         btn_frame.grid(row=row, column=0, columnspan=3, sticky="ew", **pad)
         ttk.Checkbutton(btn_frame, text="키 저장 (평문 저장됨 — 공유 PC 주의)",
                         variable=self._save_keys).pack(side="left", padx=4)
-        self._stop_btn = ttk.Button(btn_frame, text="  중지  ",
-                                    command=self._on_stop, state="disabled")
-        self._stop_btn.pack(side="right", padx=4)
-        self._run_btn = ttk.Button(btn_frame, text="  검수 실행  ", command=self._on_run)
-        self._run_btn.pack(side="right", padx=4)
+        self._stop_btn = ttk.Button(
+            btn_frame, text="중지", style="Danger.TButton",
+            command=self._on_stop, state="disabled",
+        )
+        self._stop_btn.pack(side="right", padx=(8, 0))
+        self._run_btn = ttk.Button(
+            btn_frame, text="검수 실행", style="Primary.TButton", command=self._on_run,
+        )
+        self._run_btn.pack(side="right", padx=(8, 0))
         row += 1
 
         # ── 진행률 ───────────────────────────────────────────────────────────
-        ttk.LabelFrame(root, text=" ▣ 진행 ").grid(
+        ttk.LabelFrame(root, text=" 진행 ", style="Card.TLabelframe").grid(
             row=row, column=0, columnspan=3, sticky="ew", **pad)
         row += 1
         self._progress_var = tk.DoubleVar(value=0)
         self._progress_bar = ttk.Progressbar(
-            root, variable=self._progress_var, maximum=100, length=420)
+            root,
+            variable=self._progress_var,
+            maximum=100,
+            style="Accent.Horizontal.TProgressbar",
+        )
         self._progress_bar.grid(row=row, column=0, columnspan=2, sticky="ew", **pad)
         self._progress_label = ttk.Label(root, text="0 / 0")
-        self._progress_label.grid(row=row, column=2, sticky="w", **pad)
+        self._progress_label.grid(row=row, column=2, sticky="e", **pad)
         row += 1
-        self._status_label = ttk.Label(root, text="대기 중", foreground="gray")
+        self._status_label = ttk.Label(root, text="대기 중", foreground=_FG_MUTED)
         self._status_label.grid(row=row, column=0, columnspan=3, sticky="w", **pad)
         row += 1
 
         # ── 결과 미리보기 테이블 ─────────────────────────────────────────────
-        ttk.LabelFrame(root, text=" ▣ 결과 미리보기 ").grid(
+        ttk.LabelFrame(root, text=" 결과 미리보기 ", style="Card.TLabelframe").grid(
             row=row, column=0, columnspan=3, sticky="ew", **pad)
         row += 1
+        tree_row = row
         cols = ("상품코드", "상품명", "시중가격", "AI최저가", "AI판정", "AI신뢰도", "AI근거")
-        self._tree = ttk.Treeview(root, columns=cols, show="headings", height=10)
-        col_widths = (80, 200, 80, 80, 70, 60, 200)
+        tree_frame = ttk.Frame(root)
+        tree_frame.grid(row=row, column=0, columnspan=3, sticky="nsew", padx=12, pady=4)
+        tree_frame.columnconfigure(0, weight=1)
+        tree_frame.rowconfigure(0, weight=1)
+
+        self._tree = ttk.Treeview(tree_frame, columns=cols, show="headings", height=14)
+        col_widths = (90, 240, 90, 90, 80, 70, 260)
+        stretch_cols = {"상품명", "AI근거"}
         for col, w in zip(cols, col_widths):
             self._tree.heading(col, text=col)
-            self._tree.column(col, width=w, anchor="center")
-        self._tree.grid(row=row, column=0, columnspan=3, sticky="nsew", **pad)
-        vsb = ttk.Scrollbar(root, orient="vertical", command=self._tree.yview)
-        vsb.grid(row=row, column=3, sticky="ns", pady=4)
-        self._tree.configure(yscrollcommand=vsb.set)
-        self._tree.tag_configure("APPROVE", background="#C6EFCE")
-        self._tree.tag_configure("HOLD",    background="#FFEB9C")
-        self._tree.tag_configure("REJECT",  background="#FFC7CE")
+            self._tree.column(
+                col, width=w, minwidth=50,
+                anchor="w" if col in stretch_cols else "center",
+                stretch=(col in stretch_cols),
+            )
+        self._tree.grid(row=0, column=0, sticky="nsew")
+        vsb = ttk.Scrollbar(tree_frame, orient="vertical", command=self._tree.yview)
+        vsb.grid(row=0, column=1, sticky="ns")
+        hsb = ttk.Scrollbar(tree_frame, orient="horizontal", command=self._tree.xview)
+        hsb.grid(row=1, column=0, sticky="ew")
+        self._tree.configure(yscrollcommand=vsb.set, xscrollcommand=hsb.set)
+        self._tree.tag_configure("APPROVE", background="#DCFCE7")
+        self._tree.tag_configure("HOLD",    background="#FEF9C3")
+        self._tree.tag_configure("REJECT",  background="#FEE2E2")
+        root.rowconfigure(tree_row, weight=1)
         row += 1
 
         # ── 저장 버튼 ────────────────────────────────────────────────────────
@@ -192,8 +339,10 @@ class App(tk.Tk):
         self._split_md = tk.BooleanVar(value=False)
         ttk.Checkbutton(save_frame, text="담당MD별 시트 분리",
                         variable=self._split_md).pack(side="left")
-        self._save_btn = ttk.Button(save_frame, text="결과 엑셀 저장",
-                                    command=self._on_save, state="disabled")
+        self._save_btn = ttk.Button(
+            save_frame, text="결과 엑셀 저장", style="Success.TButton",
+            command=self._on_save, state="disabled",
+        )
         self._save_btn.pack(side="right")
 
     # ── 이벤트 핸들러 ─────────────────────────────────────────────────────────
@@ -293,7 +442,7 @@ class App(tk.Tk):
             text=f"{done} / {total}   (보류 {hold} / 반려 {reject})")
 
     def _set_status(self, msg: str) -> None:
-        self._status_label.config(text=msg, foreground="gray")
+        self._status_label.config(text=msg, foreground=_FG_MUTED)
 
     def _append_row(self, row: dict) -> None:
         verdict = row.get("verdict", "")
@@ -319,7 +468,7 @@ class App(tk.Tk):
         self._run_btn.config(state="normal")
         self._stop_btn.config(state="disabled")
         self._save_btn.config(state="normal")
-        self._status_label.config(foreground="green")
+        self._status_label.config(foreground=_SUCCESS)
 
     def _on_pipeline_error(self, msg: str) -> None:
         self._run_btn.config(state="normal")
