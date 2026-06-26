@@ -21,7 +21,6 @@ from utils.logger import get_logger
 
 logger = get_logger(__name__)
 
-# 상품 단위 병렬 처리 워커 수 (Naver+Gemini API 레이트리밋 고려)
 _PRODUCT_WORKERS = 5
 
 
@@ -39,7 +38,6 @@ class PipelineConfig:
 
 @dataclass
 class PipelineCallbacks:
-    """GUI → 스레드 콜백 (thread-safe: tkinter after() 경유)."""
     on_progress: Callable[[int, int, int, int], None] = field(default=lambda *a: None)
     on_result_row: Callable[[dict], None]              = field(default=lambda *a: None)
     on_status: Callable[[str], None]                   = field(default=lambda *a: None)
@@ -63,21 +61,16 @@ class Pipeline:
     def stop(self) -> None:
         self._stop_event.set()
 
-    # ── 메인 파이프라인 ───────────────────────────────────────────────────────
-
     def _run(self) -> None:
         cfg = self._cfg
         try:
-            # STEP 1: 엑셀 로드
             self._cb.on_status("엑셀 로드 중…")
             products = load_products(cfg.excel_path)
             total = len(products)
             logger.info("엑셀 로드: %d건", total)
 
-            # Naver API 세마포어 설정 (전체 동시 HTTP 요청 제한)
             set_concurrency(cfg.concurrency)
 
-            # 순서 보존을 위한 결과 배열
             results: list[dict | None] = [None] * total
             done = hold = reject = 0
 
@@ -123,7 +116,6 @@ class Pipeline:
             self._cb.on_error(str(exc))
 
     def _process_one_safe(self, product: dict[str, Any], cfg: PipelineConfig, idx: int) -> dict[str, Any]:
-        """에러 핸들링 포함 단일 상품 처리."""
         code = product.get("상품코드", "")
         name = product.get("상품명", "")
         try:
@@ -133,27 +125,21 @@ class Pipeline:
             return _error_result(product, str(exc))
 
     def _process_one(self, product: dict[str, Any], cfg: PipelineConfig) -> dict[str, Any]:
-        """상품 1건 STEP 2~7 처리."""
-        # STEP 2: 키워드 생성 + 옵션 분리
         option_keywords = split_options(product.get("상품명", ""))
-
         all_candidates: list[dict] = []
 
         for keyword in option_keywords:
             if self._stop_event.is_set():
                 break
-            # STEP 3: 네이버 검색
             raw_candidates = search_products(
                 keyword,
                 cfg.naver_client_id,
                 cfg.naver_client_secret,
                 sort=cfg.sort,
             )
-            # STEP 4: 사전필터
             filtered = filter_candidates(product, raw_candidates)
             all_candidates.extend(filtered)
 
-        # 중복 제거 (productId 기준)
         seen: set[str] = set()
         unique: list[dict] = []
         for c in all_candidates:
@@ -162,18 +148,13 @@ class Pipeline:
                 seen.add(pid)
                 unique.append(c)
 
-        # STEP 5: Gemini 동일성 판정
         matched = match_candidates(
             product, unique,
             gemini_api_key=cfg.gemini_api_key,
             model_name=cfg.gemini_model,
             batch_size=cfg.batch_size,
         )
-
-        # STEP 6: 단위가격 정규화
         normalized = normalize_unit_prices(product, matched)
-
-        # STEP 7: 최저가 재산출 + 판정
         return judge(product, normalized)
 
 
